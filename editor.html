@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor de mapas</title>
+  <script type="module" crossorigin src="./assets/editor-BvsEWXtD.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/book-Bg_pQEmB.js">
+  <link rel="stylesheet" crossorigin href="./assets/editor-Gz0gULcp.css">
+</head>
+<body>
+  <div id="app">
+    <header class="menubar">
+      <strong class="brand">◆ Editor</strong>
+      <nav>
+        <span class="menu">
+          <button id="fileBtn" aria-expanded="false">Archivo</button>
+          <span id="fileMenu" class="dropdown" hidden>
+            <button data-open="new">Nuevo mapa…</button>
+            <button data-open="open">Abrir mapa…</button>
+            <button id="resizeBtn">Redimensionar mapa…</button>
+            <button id="exportBtn">Exportar proyecto…</button>
+            <button id="importBtn">Importar proyecto…</button>
+          </span>
+        </span><button data-soon>Edición</button><button data-soon>Ver</button>
+        <button id="propsBtn">Mapa</button><button id="lightsBtn">Luces</button><button id="helpBtn">Ayuda</button>
+      </nav>
+      <span class="doc"><span id="docName"></span><span id="dirtyMark" hidden> ● Sin guardar</span></span>
+      <button id="saveBtn">Guardar</button>
+      <a class="primary" href="/?probar">▶ Probar juego</a>
+    </header>
+
+    <div class="toolbar" role="toolbar" aria-label="Herramientas">
+      <div class="group" id="tools"></div>
+      <div class="group">
+        <button id="undoBtn" title="Deshacer (Ctrl+Z)">↶</button><button id="redoBtn" title="Rehacer (Ctrl+Y)">↷</button>
+      </div>
+      <div class="group">
+        <button id="copyBtn" title="Copiar (Ctrl+C)">Copiar</button><button id="cutBtn" title="Cortar (Ctrl+X)">Cortar</button><button id="pasteBtn" title="Pegar (Ctrl+V)">Pegar</button>
+      </div>
+      <div class="group">
+        <button id="randomBtn" aria-pressed="false" title="Pincel aleatorio (A)">Aleatorio</button>
+      </div>
+      <div class="group">
+        <button id="gridBtn" class="on" aria-pressed="true">Rejilla</button>
+        <button id="colBtn" aria-pressed="false">Ver colisiones</button>
+      </div>
+      <div class="group zoom">
+        <button id="zoomOut" title="Alejar">−</button><output id="zoomVal">200%</output><button id="zoomIn" title="Acercar">+</button>
+      </div>
+    </div>
+
+    <aside class="left">
+      <section>
+        <h2>Capas <button id="newLayer" title="Nueva capa">+</button></h2>
+        <ul id="layers" class="list"></ul>
+      </section>
+      <section class="grow">
+        <h2>Tilesets <span><button id="newFolder" title="Nueva carpeta">📁+</button><button id="deleteTileset" title="Eliminar el tileset elegido">−</button><button data-import title="Importar tileset">+</button></span></h2>
+        <div id="tilesetTree"></div>
+        <label class="stack">Carpeta del elegido<select id="tilesetFolder"></select></label>
+        <div id="tilesetView"><canvas id="tileset" width="128" height="128" aria-label="Paleta de tiles" title="Rueda: zoom · botón central: mover"></canvas></div>
+        <p class="hint" id="tileInfo"></p>
+      </section>
+    </aside>
+
+    <main>
+      <div class="tabs"><span class="tab on" id="tabName"></span></div>
+      <div id="viewport"><canvas id="map" aria-label="Vista del mapa"></canvas></div>
+    </main>
+
+    <aside class="right">
+      <section>
+        <h2>Escena</h2>
+        <ul id="objects" class="list"></ul>
+      </section>
+      <section class="grow">
+        <h2>Inspector</h2>
+        <div id="inspector"></div>
+      </section>
+    </aside>
+
+    <section class="bottom">
+      <div class="tabs" id="bottomTabs">
+        <button class="tab on" data-panel="assets">Recursos</button>
+        <button class="tab" data-panel="events">Eventos</button>
+        <button class="tab" data-panel="cinematics">Cinemáticas</button>
+        <button class="tab" data-panel="varsPanel">Variables</button>
+        <button class="tab" data-panel="missionsPanel">Misiones</button>
+        <button class="tab" data-panel="sprites">Catálogo</button>
+        <button class="tab" data-panel="sounds">Sonidos</button>
+        <button class="tab" data-panel="prefabs">Prefabs</button>
+        <button class="tab" data-panel="npcs">NPC</button>
+        <button class="tab" data-panel="console">Consola</button>
+      </div>
+      <div class="panel" id="assets">
+        <button class="card" data-import>＋<span>Importar</span></button>
+        <button type="button" class="card" id="itemsBtn">◈<span>Ítems</span></button>
+        <div class="card">▦<span>Tilesets</span></div>
+        <button type="button" class="card" id="spritesCard">☺<span>Catálogo</span></button>
+        <button type="button" class="card" id="soundsCard">♪<span>Sonidos</span></button>
+        <button type="button" class="card" id="prefabsCard">❖<span>Prefabs</span></button>
+      </div>
+      <div class="panel" id="sprites" hidden>
+        <button type="button" class="add" id="openCatalog">▦ Abrir catálogo de objetos</button>
+        <dialog id="catalogDialog" aria-label="Catálogo de objetos">
+          <div class="cat-head">
+            <div id="catalogKinds">
+              <button type="button" data-kind="decor">Decorativos</button>
+              <button type="button" data-kind="functional">Funcionales</button>
+            </div>
+            <input type="search" id="catalogSearch" placeholder="Buscar…" aria-label="Buscar objeto" />
+            <button type="button" class="add" id="importSprite">+ Importar imagen</button>
+            <button type="button" id="closeCatalog" title="Cerrar">✕</button>
+          </div>
+          <div class="cat-body">
+            <nav id="catalogCategories"></nav>
+            <div id="spriteList"></div>
+          </div>
+        </dialog>
+        <input type="file" id="spriteFile" accept="image/png,image/webp" multiple hidden />
+      </div>
+      <div class="panel" id="sounds" hidden>
+        <button type="button" class="add" id="importSound">+ Importar sonido</button>
+        <button type="button" class="add" id="importSong">+ Importar música</button>
+        <input type="file" id="soundFile" accept="audio/*" multiple hidden />
+        <input type="file" id="songFile" accept="audio/*" multiple hidden />
+        <div id="soundList" class="assets"></div>
+      </div>
+      <div class="panel" id="prefabs" hidden>
+        <p class="hint">Crea un prefab desde el Inspector. Elígelo aquí y colócalo con la herramienta Objeto.</p>
+        <div id="prefabList" class="assets"></div>
+      </div>
+      <div class="panel" id="npcs" hidden>
+        <p class="hint">Elige un NPC y haz clic en el mapa (herramienta NPC). Cada carpeta de public/assets/NPCs es uno.</p>
+        <div id="npcList" class="assets"></div>
+      </div>
+      <div class="panel" id="events" hidden>
+        <button type="button" class="add" id="newEvent">+ Nuevo evento</button>
+        <table>
+          <thead><tr><th>Evento</th><th>Disparador</th><th>Asignado a</th><th>Condiciones</th><th>Acciones</th></tr></thead>
+          <tbody id="eventRows"></tbody>
+        </table>
+      </div>
+      <div class="panel" id="cinematics" hidden>
+        <button type="button" class="add" id="newCinematic">+ Nueva cinemática</button>
+        <table>
+          <thead><tr><th>Cinemática</th><th>Mapa</th><th>Pasos</th><th>Usada por</th></tr></thead>
+          <tbody id="cinRows"></tbody>
+        </table>
+      </div>
+      <div class="panel" id="varsPanel" hidden>
+        <button type="button" class="add" id="newVariable">+ Nueva variable</button>
+        <table>
+          <thead><tr><th>Variable</th><th>Usada por</th><th>Acciones</th></tr></thead>
+          <tbody id="variableRows"></tbody>
+        </table>
+      </div>
+      <div class="panel" id="missionsPanel" hidden>
+        <button type="button" class="add" id="newMission">+ Nueva misión</button>
+        <table>
+          <thead><tr><th>Misión</th><th>Descripción</th><th>Usada por</th><th>Acciones</th></tr></thead>
+          <tbody id="missionRows"></tbody>
+        </table>
+      </div>
+      <div class="panel" id="console" hidden><code>Editor iniciado. El proyecto se guarda en este navegador.</code></div>
+    </section>
+
+    <footer class="status">
+      <span id="stTool"></span><span id="stPos">X: –  Y: –</span><span id="stLayer"></span>
+      <span class="end" id="mapInfo"></span>
+    </footer>
+    <div id="toast" role="status" hidden></div>
+  </div>
+
+  <dialog id="mapDialog" aria-label="Mapas">
+    <header>
+      <button type="button" class="tab" data-tab="new">Nuevo mapa</button>
+      <button type="button" class="tab" data-tab="open">Abrir mapa</button>
+      <button type="button" data-close title="Cerrar">✕</button>
+    </header>
+
+    <form id="newForm">
+      <label class="stack">Nombre<input name="name" value="mapa_nuevo" required maxlength="40" pattern="[A-Za-z0-9_\-]+" title="Letras sin acentos, números, guion o guion bajo" /></label>
+      <div class="cols">
+        <label class="stack">Ancho (tiles)<input name="width" type="number" value="30" min="10" max="200" required /></label>
+        <label class="stack">Alto (tiles)<input name="height" type="number" value="20" min="10" max="200" required /></label>
+        <label class="stack">Tamaño de tile<select name="tile"><option value="16">16 × 16</option><option value="32">32 × 32</option><option value="48">48 × 48</option></select></label>
+      </div>
+      <p class="hint" id="sizeInfo"></p>
+      <footer><button type="button" data-close>Cancelar</button><button class="primary">Crear mapa</button></footer>
+    </form>
+
+    <form id="openForm" hidden>
+      <ul class="maps" id="mapList"></ul>
+      <footer><button type="button" id="deleteMap">Eliminar</button><button type="button" id="duplicateMap">Duplicar</button><button type="button" id="renameMap">Renombrar</button><button type="button" data-close>Cancelar</button><button class="primary">Abrir</button></footer>
+    </form>
+  </dialog>
+  <dialog id="resizeDialog" aria-labelledby="resizeTitle">
+    <header><h3 id="resizeTitle">Redimensionar mapa</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <form id="resizeForm">
+      <div class="pair">
+        <label class="stack">Ancho (tiles)<input name="width" type="number" min="10" max="200" required /></label>
+        <label class="stack">Alto (tiles)<input name="height" type="number" min="10" max="200" required /></label>
+      </div>
+      <p class="hint">Se conserva la esquina superior izquierda.</p>
+      <footer><button type="button" data-close>Cancelar</button><button class="primary">Redimensionar</button></footer>
+    </form>
+  </dialog>
+  <input type="file" id="importFile" accept=".json,application/json" hidden />
+  <dialog id="tsDialog" class="wide" aria-labelledby="tsTitle">
+    <header><h3 id="tsTitle">Importar tileset</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <form id="tsForm" class="import">
+      <div class="preview">
+        <p id="tsEmpty">Elige una imagen PNG o WebP para ver el corte.</p>
+        <canvas id="tsPreview" hidden aria-label="Vista previa del corte"></canvas>
+      </div>
+      <div class="options">
+        <label class="stack">Imagen<input name="file" type="file" accept="image/png,image/webp" required /></label>
+        <label class="stack">Nombre<input name="name" required maxlength="40" /></label>
+        <label class="stack">Carpeta<select name="folder" id="importFolder"></select></label>
+        <label class="stack">Tamaño de tile (px)<input name="size" type="number" value="16" min="4" max="256" required /></label>
+        <label class="stack">Margen exterior (px)<input name="margin" type="number" value="0" min="0" max="64" required /></label>
+        <label class="stack">Separación entre tiles (px)<input name="spacing" type="number" value="0" min="0" max="64" required /></label>
+        <p class="hint" id="tsSummary" role="status"></p>
+      </div>
+      <footer><button type="button" data-close>Cancelar</button><button class="primary" id="tsSubmit" disabled>Importar</button></footer>
+    </form>
+  </dialog>
+  <dialog id="evDialog" aria-labelledby="evTitle">
+    <header><h3 id="evTitle">Editor de eventos</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <div class="ev">
+      <nav>
+        <ul id="evList" class="list"></ul>
+        <button type="button" class="add" id="evNew">+ Nuevo evento</button>
+      </nav>
+      <form id="evForm">
+        <div class="ev-body">
+          <label class="stack">Nombre<input id="evName" required maxlength="40" /></label>
+          <fieldset>
+            <legend>1 · Disparador <small>cuándo ocurre</small></legend>
+            <select id="evTrigger" aria-label="Disparador"></select>
+            <div class="pair">
+              <label class="stack"><span id="targetLabel">Objeto o zona</span><select id="evTarget"></select></label>
+              <label class="stack">Repetición<select id="evRepeat"></select></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>2 · Condiciones <small>deben cumplirse todas</small></legend>
+            <div id="evConditions"></div>
+            <button type="button" class="add" id="addCondition">+ Condición</button>
+          </fieldset>
+          <fieldset>
+            <legend>3 · Acciones</legend>
+            <label class="check" title="También vale para las acciones alternativas"><input type="checkbox" id="evOrdered" /> En orden: cada acción espera a que termine la anterior (sin marcar, todas a la vez)</label>
+            <div id="evActions"></div>
+            <button type="button" class="add" id="addAction">+ Acción</button>
+          </fieldset>
+          <fieldset>
+            <legend>4 · Si no se cumple <small>opcional</small></legend>
+            <p class="hint" id="elseHint">Agrega una condición para usar esta sección.</p>
+            <div id="evElse"></div>
+            <button type="button" class="add" id="addElse">+ Acción alternativa</button>
+          </fieldset>
+        </div>
+        <p class="hint" id="evMessage" role="status"></p>
+        <footer>
+          <button type="button" id="evDelete">Eliminar</button>
+          <button type="button" id="evDuplicate">Duplicar</button>
+          <button type="button" data-close>Cerrar</button>
+          <button class="primary">Guardar evento</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="cinDialog" aria-labelledby="cinTitle">
+    <header><h3 id="cinTitle">Editor de cinemáticas</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <div class="ev">
+      <nav>
+        <ul id="cinList" class="list"></ul>
+        <button type="button" class="add" id="cinNew">+ Nueva cinemática</button>
+      </nav>
+      <form id="cinForm" novalidate>
+        <div class="ev-body">
+          <div class="pair">
+            <label class="stack">Nombre<input id="cinName" required maxlength="40" /></label>
+            <label class="stack">Mapa<select id="cinMapSelect"></select></label>
+<label class="stack">Música<select id="cinSong"></select></label>
+          </div>
+          <p class="hint">Elige un paso y haz clic en el mapa para marcar su posición. Rueda: zoom · Arrastrar: mover.
+            <button type="button" id="cinZoomOut" title="Alejar">−</button><output id="cinZoomVal"></output><button type="button" id="cinZoomIn" title="Acercar">+</button></p>
+          <div class="cin-view"><canvas id="cinMap" aria-label="Posiciones de los pasos"></canvas></div>
+          <div id="cinSteps"></div>
+          <div class="cin-add"><select id="cinType" aria-label="Tipo de paso"></select><button type="button" class="add" id="cinAdd">+ Paso</button></div>
+        </div>
+        <p class="hint" id="cinMessage" role="status"></p>
+        <footer>
+          <button type="button" id="cinDelete">Eliminar</button>
+          <button type="button" id="cinTest">▶ Probar</button>
+          <button type="button" data-close>Cerrar</button>
+          <button class="primary">Guardar cinemática</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="propsDialog" aria-labelledby="propsTitle">
+    <header><h3 id="propsTitle">Propiedades de granja.map</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <form id="propsForm">
+      <label class="stack">Música<select id="song"></select></label>
+      <label class="stack">Clima<select id="weather">
+        <option value="">Soleado</option>
+        <option value="nublado">Nublado</option>
+        <option value="lluvia">Lluvia</option>
+        <option value="tormenta">Tormenta</option>
+        <option value="nieve">Nieve</option>
+        <option value="niebla">Niebla</option>
+      </select></label>
+      <label class="stack">Hora<select id="dayTime">
+        <option value="">Ciclo día/noche</option>
+        <option value="dia">Siempre de día</option>
+        <option value="atardecer">Siempre atardecer</option>
+        <option value="noche">Siempre de noche</option>
+      </select></label>
+      <fieldset>
+        <legend>Punto de inicio <small>en tiles, desde 0</small></legend>
+        <div class="pair">
+          <label class="stack">X<input id="startX" type="number" min="0" required /></label>
+          <label class="stack">Y<input id="startY" type="number" min="0" required /></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Conexiones <small>salida → mapa y punto de llegada</small></legend>
+        <div class="link head" id="linkHead"><span>Salida</span><span>Mapa destino</span><span>X</span><span>Y</span></div>
+        <div id="links"></div>
+        <button type="button" class="add" id="addLink">+ Conexión</button>
+      </fieldset>
+      <p class="hint" id="propsMessage" role="status"></p>
+      <footer><button type="button" data-close>Cancelar</button><button class="primary">Guardar</button></footer>
+    </form>
+  </dialog>
+  <dialog id="itemsDialog" aria-labelledby="itemsTitle">
+    <header><h3 id="itemsTitle">Catálogo de ítems</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <div class="ev">
+      <nav>
+        <input id="itemSearch" type="search" placeholder="Buscar…" aria-label="Buscar ítem" />
+        <select id="itemFilter" aria-label="Filtrar por categoría"></select>
+        <button type="button" class="add" id="catBtn">Editar categorías</button>
+        <ul id="itemList" class="list"></ul>
+        <button type="button" class="add" id="itemNew">+ Nuevo ítem</button>
+      </nav>
+      <form id="itemForm">
+        <div class="ev-body fields">
+          <div class="icon-row">
+            <div id="iconPreview" aria-hidden="true"></div>
+            <label class="stack">Icono (PNG o WebP, opcional)<input id="itemIcon" type="file" accept="image/png,image/webp" /></label>
+          </div>
+          <label class="stack">O elegir del proyecto (public/assets/icons)<select id="projectIcon"></select></label>
+          <label class="stack">Nombre<input id="itemName" required maxlength="40" /></label>
+          <label class="stack">Categoría<select id="itemCategory"></select></label>
+          <label class="stack">Descripción<textarea id="itemDescription" rows="3" maxlength="200"></textarea></label>
+          <label class="check"><input id="stackable" type="checkbox" />Se puede acumular</label>
+          <label class="stack" id="stackRow">Máximo por casilla<input id="itemStack" type="number" min="2" max="999" /></label>
+          <label class="check"><input id="sellable" type="checkbox" />Se puede vender</label>
+          <label class="stack" id="priceRow">Precio de venta<input id="itemPrice" type="number" min="0" max="999999" /></label>
+          <label class="check"><input id="readable" type="checkbox" />Es un libro (se lee con F)</label>
+          <div id="pagesRow">
+            <div id="pageList"></div>
+            <button type="button" id="pageAdd">+ Página</button>
+          </div>
+        </div>
+        <p class="hint" id="itemMessage" role="status"></p>
+        <footer>
+          <button type="button" id="itemDelete">Eliminar</button>
+          <button type="button" data-close>Cerrar</button>
+          <button class="primary">Guardar ítem</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="catDialog" aria-labelledby="catTitle">
+    <header><h3 id="catTitle">Categorías</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <div class="body">
+      <form id="catForm">
+        <input id="catName" maxlength="30" placeholder="Nueva categoría" aria-label="Nueva categoría" />
+        <button class="primary">Crear</button>
+      </form>
+      <p class="hint" id="catMessage" role="status"></p>
+      <ul id="catList"></ul>
+    </div>
+  </dialog>
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <header><h3 id="helpTitle">Ayuda</h3><button type="button" data-close title="Cerrar">✕</button></header>
+    <div class="body">
+      <input id="helpSearch" type="search" placeholder="Buscar…" aria-label="Buscar en la ayuda" />
+      <div id="helpList"></div>
+    </div>
+  </dialog>
+</body>
+</html>
